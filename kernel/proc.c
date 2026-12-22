@@ -134,6 +134,12 @@ found:
 
   // allocate the usyscall page and store the pid
   p->usyscall = (struct usyscall *)kalloc();
+  if(p->usyscall == 0){
+    // out of memory, clean up what we allocated so far
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
   memset(p->usyscall, 0, PGSIZE); // clear junk from kalloc
   p->usyscall->pid = p->pid;
 
