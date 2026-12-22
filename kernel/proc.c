@@ -132,6 +132,11 @@ found:
     return 0;
   }
 
+  // allocate the usyscall page and store the pid
+  p->usyscall = (struct usyscall *)kalloc();
+  memset(p->usyscall, 0, PGSIZE); // clear junk from kalloc
+  p->usyscall->pid = p->pid;
+
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
   if(p->pagetable == 0){
