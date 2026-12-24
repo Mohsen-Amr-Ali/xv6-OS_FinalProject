@@ -1,0 +1,74 @@
+//------- SETUP
+    Due to a recent fedora update, the normal "make" commands are no longer
+    compatible with the fedora's shipped GCC, therefore, we alias the command
+    with 
+
+    >> alias xv6make='make CC="riscv64-linux-gnu-gcc -Wno-error=unused-but-set-variable"'
+    (note: needed to be written into every new terminal)
+
+    And hen we use ``xv6make instead`` of just make.
+
+//================================================================\\
+//=========== How xv6 find a file's block
+[1] Blocks & inodes
+    Files are divided into pieces (logical blocks), and each piece is 
+    stored in a block on the disk (disk blocks).
+
+    Blocks are 1024 bytes large. Each block has two numbers
+    # Logical block number:
+        Represents which piece of the file this is.
+        >> floor(byte offset / 1024)
+
+    # Disk block number:
+        Represents which block on the disk this piece is really in.
+
+    
+    >> kernel/fs.h
+        BSIZE > the defined block size, 1024
+
+        ``struct dinode`` describes everything about a file.
+        dinode.size > holds the file size in bytes 
+            (used to calculate where on the block the file ends)
+        dinode.addrs[] > holds the disk blocks numbers.
+    
+    >> bmap() 
+        The function that converts between the logical and the disk block numbers.
+
+
+[2] Direct & indirect slots
+    The inode stores the the dis block number into a data table (dinode.addrs[])
+    but dinode.addrs[NDIRECT+1] has only 13 slots.
+    
+    Therefore the inode stores the *directly* in the first 12 slots (NDIRECT), 
+    and these are called direct slots and point to *Data blocks*.
+    Then, the 13th slot holds the address to an *Address Block*. Just like its
+    name, the address block is a block that holds disk addresses for the logical
+    blocks instead of holding file data.
+
+    The data type for an address is uint, which is 4 bytes long. Therefores, a
+    disk block (specifically and address block) holds 256 entries (NINDIRECT), and
+    they're numbered 0-255.
+
+    >> kernel/fs.h
+        NDIRECT > number of direct blocks stored in addrs[] 
+            (initial: 12)
+        (note: that's why the declaration for addrs[] is addrs[NDIRECT+1])
+
+        NINDIRECT > number of indirect blocks to be stored in
+            address blocks; calculated from block size / address size. 
+            (initial: 256)
+
+        MAXFILE > The maximum size a file could be, calculated from NDIRECT + NINDIRECT.
+            It counts blocks not bytes.
+            (initial: 268)
+
+
+    Note: everything is 0 indexed, including block numbers, so:
+     block 8 is actually the 9th block, held @ addrs[8]
+     block 12 is actually the 13th block, held @ addrs[12]->entry 0
+     block 100 is actually the 101st block, held @ addrs[12]->entry 88
+        (logical block - NDIRECT)
+
+
+[3] bmap()
+
